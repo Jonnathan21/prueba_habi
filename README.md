@@ -93,8 +93,9 @@ completo y los hallazgos de esa implementación.
 La credencial de la service account **no está en texto plano en este repo**
 (es público). Está cifrada en `orquestacion/gcp_key.enc.json`. Para probarla:
 
-1. Pídeme la passphrase de descifrado (no está en GitHub, te la comparto por
-   otro medio).
+1. La passphrase de descifrado va en el correo con el que se entrega esta
+   prueba (pegada en el cuerpo o adjunta) -- no está en este repo a
+   propósito, porque es público. Si no la tienes a mano, pídemela.
 2. Instala las dependencias opcionales de GCP:
    ```bash
    pip install google-cloud-bigquery google-cloud-storage dbt-bigquery cryptography
