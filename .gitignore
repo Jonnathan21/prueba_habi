@@ -1,0 +1,26 @@
+# entorno / dependencias
+.venv/
+__pycache__/
+*.pyc
+
+# artefactos generados por el pipeline -- se recrean corriendo el pipeline
+# (ver README.md), no son la fuente de verdad
+data/raw/
+data/staging/
+data/consumo/
+transformacion/dbt_opcional/target/
+transformacion/dbt_opcional/dbt_packages/
+transformacion/dbt_opcional/logs/
+transformacion/dbt_opcional/habi.duckdb
+.pytest_cache/
+
+# credenciales -- la key de GCP en texto plano NUNCA se versiona;
+# solo su versión cifrada (orquestacion/gcp_key.enc.json) va al repo
+*.json.tmp
+gcp-keys/
+*-pipeline-local.json
+habi-review*.json
+.secrets/
+
+# configuración local de herramientas -- no aporta a quien clona el repo
+.claude/

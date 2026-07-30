@@ -1,0 +1,15 @@
+version: 2
+
+# Solo se usan cuando target=bigquery (source('raw', ...) en los modelos
+# staging). En target=dev (duckdb) los modelos leen directo de data/raw/ con
+# read_parquet/read_ndjson_objects -- ver el bloque {% if target.type == 'bigquery' %}
+# en cada modelo de staging.
+sources:
+  - name: raw
+    database: habi-503701
+    schema: raw
+    tables:
+      - name: co_transacciones_habi
+      - name: usa_transactions
+      - name: macro_housing_index
+      - name: ny_state_surplus

@@ -1,0 +1,28 @@
+pandas
+duckdb
+pyarrow
+lxml
+requests
+pytest
+# opcionales si usa dbt:
+# dbt-duckdb
+# si expone API u ofrece análisis:
+# fastapi
+# uvicorn
+pyyaml
+matplotlib
+dagster==1.13.15
+dagster-webserver==1.13.15
+dagster-graphql==1.13.15
+tabulate
+dbt-duckdb
+
+# --- opcional: implementación real contra GCP (ver documentacion/CONTINUAR_EN_LOCAL.md) ---
+# requiere GOOGLE_APPLICATION_CREDENTIALS -- no se instalan por defecto porque
+# no son necesarias para correr el pipeline local (raw/staging/consumo/dbt-duckdb/tests)
+# google-cloud-bigquery
+# google-cloud-storage
+# dbt-bigquery
+# cryptography      # descifra orquestacion/gcp_key.enc.json (ver README.md)
+# NOTA: dagster-dbt NO se incluye -- su última versión (0.28.8) fija
+# dagster==1.12.8, que no soporta Python 3.14. Ver CONTINUAR_EN_LOCAL.md.

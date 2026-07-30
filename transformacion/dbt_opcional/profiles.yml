@@ -1,0 +1,17 @@
+habi_prueba:
+  target: dev
+  outputs:
+    dev:
+      type: duckdb
+      path: habi.duckdb   # se crea en transformacion/dbt_opcional/ al correr dbt
+      threads: 4
+    bigquery:
+      type: bigquery
+      method: oauth        # usa Application Default Credentials -- ver
+                            # GOOGLE_APPLICATION_CREDENTIALS en documentacion/CONTINUAR_EN_LOCAL.md
+      project: habi-503701
+      dataset: staging     # dataset default para modelos sin +schema explícito
+      location: US          # debe coincidir con la ubicación del dataset 'raw' (external tables)
+      threads: 4
+      job_execution_timeout_seconds: 300
+      job_retries: 1

@@ -1,0 +1,4 @@
+target/
+logs/
+habi.duckdb
+dbt_packages/

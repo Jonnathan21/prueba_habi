@@ -1,0 +1,42 @@
+# Data contract as code — sobre data/consumo/fact_segmento_co.parquet
+version: 1.0.0
+dataset: fact_segmento_co
+owner: data-platform@habi.co
+description: >
+  Margen implícito y tasa de conversión del pipeline compra->remodelación->venta
+  de Habi Colombia, agregado por ciudad x tipo de propiedad. Fuente: co_transacciones_habi.csv.
+grain: una fila por combinación (ciudad, tipo)
+freshness:
+  max_age: 30d
+  # justificación: co_transacciones_habi.csv es un snapshot de 2024 (no incremental
+  # en esta prueba); en producción este valor correspondería a la frecuencia real de
+  # refresco del origen (ver arquitectura/DISENO.md).
+schema:
+  - name: ciudad
+    type: string
+    constraints: [not_null]
+    valid_values: [BOGOTA, MEDELLIN, CALI, BARRANQUILLA]
+  - name: tipo
+    type: string
+    constraints: [not_null]
+  - name: precio_promedio_compra_cop
+    type: decimal
+    constraints: [">= 0"]
+  - name: precio_promedio_venta_cop
+    type: decimal
+    constraints: [">= 0"]
+  - name: margen_implicito_pct
+    type: decimal
+    constraints: []   # puede ser negativo (segmento con pérdida implícita) -- señal de negocio válida
+  - name: tasa_conversion_pct
+    type: decimal
+    constraints: [">= 0", "<= 100"]
+  - name: n_pipeline_total
+    type: integer
+    constraints: [">= 0"]
+versioning_policy: >
+  Cambios de esquema (agregar/quitar/renombrar columnas) requieren bump de versión
+  minor (agregar columna opcional) o major (romper compatibilidad). Se valida
+  automáticamente en cada corrida del pipeline (ver
+  transformacion/python_alternativa/validar_contrato.py); el pipeline falla si
+  el contrato se incumple.
