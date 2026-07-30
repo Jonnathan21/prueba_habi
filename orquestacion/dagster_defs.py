@@ -122,9 +122,16 @@ def contrato_validado() -> MaterializeResult:
 # del pipeline (gratis, local), esto sí toca un proyecto GCP real y cuesta
 # dinero (aunque marginal) -- se dispara a mano desde la UI cuando se quiera
 # demostrar, no en cada corrida automática.
+#
+# Grupos cloud_landing/cloud_staging/cloud_consumo en vez de un solo "cloud":
+# espejo de raw/staging/consumo, para que en la UI de Dagster se vea de
+# inmediato que fct_co_macro_mensual (cloud_consumo) es la versión-BigQuery
+# de la misma capa que fact_segmento_co (consumo) -- no un grupo aparte sin
+# relación aparente. Separados de raw/staging/consumo (no fusionados) para
+# que pipeline_completo_job (el schedule diario, gratis) nunca los arrastre.
 # ---------------------------------------------------------------------------
 @asset(
-    group_name="cloud",
+    group_name="cloud_landing",
     deps=[raw_co_transacciones, raw_usa_transactions, raw_macro_housing_index, raw_ny_state_surplus],
     description="Sube data/raw/ a GCS (particionado por fecha) y crea las external tables en BigQuery.raw",
 )
@@ -158,35 +165,35 @@ def _dbt_build_select(seleccion: str) -> str:
     return result.stdout
 
 
-# (nombre del asset, selección dbt, deps, descripción) -- un asset por modelo
-# dbt para que Dagster dibuje el lineage real (staging -> gold) en vez de un
-# solo nodo `dbt_build_bigquery` opaco. Mismo orden que el DAG de dbt.
+# (nombre del asset, selección dbt, deps, descripción, grupo) -- un asset por
+# modelo dbt para que Dagster dibuje el lineage real (staging -> gold) en vez
+# de un solo nodo `dbt_build_bigquery` opaco. Mismo orden que el DAG de dbt.
 _DBT_MODELOS_CLOUD = [
     ("dbt_stg_co_transacciones", "stg_co_transacciones", ["landing_gcs_bigquery"],
-     "dbt: staging de CO transacciones (BigQuery)"),
+     "dbt: staging de CO transacciones (BigQuery)", "cloud_staging"),
     ("dbt_stg_usa_transactions", "stg_usa_transactions", ["landing_gcs_bigquery"],
-     "dbt: staging de USA transactions (BigQuery)"),
+     "dbt: staging de USA transactions (BigQuery)", "cloud_staging"),
     ("dbt_stg_macro_housing_index", "stg_macro_housing_index", ["landing_gcs_bigquery"],
-     "dbt: staging del índice macro (BigQuery)"),
+     "dbt: staging del índice macro (BigQuery)", "cloud_staging"),
     ("dbt_stg_ny_state_surplus", "stg_ny_state_surplus", ["landing_gcs_bigquery"],
-     "dbt: staging de NY state surplus (BigQuery)"),
+     "dbt: staging de NY state surplus (BigQuery)", "cloud_staging"),
     ("dbt_fact_segmento_co", "fact_segmento_co", ["dbt_stg_co_transacciones"],
-     "dbt: margen y tasa de conversión por segmento CO (gold)"),
+     "dbt: margen y tasa de conversión por segmento CO (gold) -- versión BigQuery de fact_segmento_co", "cloud_consumo"),
     ("dbt_fct_co_macro_mensual", "fct_co_macro_mensual",
      ["dbt_stg_co_transacciones", "dbt_stg_macro_housing_index"],
-     "dbt: margen mensual de CO vs. índice macro (gold)"),
+     "dbt: margen mensual de CO vs. índice macro (gold)", "cloud_consumo"),
     ("dbt_fct_usa_transactions_resumen", "fct_usa_transactions_resumen", ["dbt_stg_usa_transactions"],
-     "dbt: resumen USA vs. valor de mercado tasado (gold)"),
+     "dbt: resumen USA vs. valor de mercado tasado (gold)", "cloud_consumo"),
     ("dbt_fct_ny_state_surplus_resumen", "fct_ny_state_surplus_resumen", ["dbt_stg_ny_state_surplus"],
-     "dbt: resumen anual de subastas NY (gold)"),
+     "dbt: resumen anual de subastas NY (gold)", "cloud_consumo"),
     ("dbt_fct_todas_las_fuentes", "fct_todas_las_fuentes",
      ["dbt_stg_co_transacciones", "dbt_stg_usa_transactions", "dbt_stg_ny_state_surplus"],
-     "dbt: unión CO+USA+NY, demostrativa (gold)"),
+     "dbt: unión CO+USA+NY, demostrativa (gold)", "cloud_consumo"),
 ]
 
 
-def _crear_asset_dbt_bigquery(nombre: str, seleccion: str, deps: list[str], descripcion: str):
-    @asset(name=nombre, group_name="cloud", deps=deps, description=descripcion)
+def _crear_asset_dbt_bigquery(nombre: str, seleccion: str, deps: list[str], descripcion: str, grupo: str):
+    @asset(name=nombre, group_name=grupo, deps=deps, description=descripcion)
     def _asset_dbt() -> MaterializeResult:
         secretos_gcp.asegurar_credenciales_gcp()
         log = _dbt_build_select(seleccion)
@@ -195,8 +202,8 @@ def _crear_asset_dbt_bigquery(nombre: str, seleccion: str, deps: list[str], desc
 
 
 dbt_assets_bigquery = [
-    _crear_asset_dbt_bigquery(nombre, seleccion, deps, descripcion)
-    for nombre, seleccion, deps, descripcion in _DBT_MODELOS_CLOUD
+    _crear_asset_dbt_bigquery(nombre, seleccion, deps, descripcion, grupo)
+    for nombre, seleccion, deps, descripcion, grupo in _DBT_MODELOS_CLOUD
 ]
 
 
@@ -204,8 +211,8 @@ dbt_assets_bigquery = [
 # Schedule — refresco diario, según la cadencia definida en arquitectura/DISENO.md
 # (batch diario: aceptable para el caso de uso, no hay necesidad de streaming).
 # ---------------------------------------------------------------------------
-# Solo grupos locales (gratis, sin dependencias externas) -- el grupo "cloud"
-# se deja fuera del schedule automático a propósito, ver nota arriba.
+# Solo grupos locales (gratis, sin dependencias externas) -- los grupos
+# cloud_* se dejan fuera del schedule automático a propósito, ver nota arriba.
 pipeline_completo_job = define_asset_job(
     name="pipeline_completo_job",
     selection=AssetSelection.groups("raw", "staging", "consumo"),
@@ -215,7 +222,7 @@ pipeline_completo_job = define_asset_job(
 # demostrar el flujo real contra BigQuery.
 pipeline_bigquery_job = define_asset_job(
     name="pipeline_bigquery_job",
-    selection=AssetSelection.groups("cloud"),
+    selection=AssetSelection.groups("cloud_landing", "cloud_staging", "cloud_consumo"),
 )
 
 schedule_diario = ScheduleDefinition(

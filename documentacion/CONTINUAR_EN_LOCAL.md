@@ -173,15 +173,17 @@ verdad contra un proyecto GCP real (`habi-503701`), no solo descrito.
   cada dialecto. `fct_segmento_co` no necesitó cambios (SQL ya portable) más
   que `{{ config(schema='consumo') }}` para que caiga en un dataset separado
   de `staging` (ver `macros/generate_schema_name.sql`).
-- `orquestacion/dagster_defs.py`: `landing_gcs_bigquery` + un asset **por
-  modelo dbt** en el grupo `cloud` (`dbt_stg_co_transacciones`,
-  `dbt_fact_segmento_co`, etc. — ver `_DBT_MODELOS_CLOUD`), cada uno
-  corriendo `dbt build --select <modelo>` por separado en vez de un solo
-  `dbt build` opaco, para que el lineage staging→gold se vea real en la UI
-  de Dagster. Deliberadamente **fuera** del schedule diario y del
-  `materialize()` del `__main__` — tocan un proyecto GCP real (cuesta
-  dinero, aunque marginal) y requieren credenciales, así que se disparan a
-  mano vía el job `pipeline_bigquery_job`.
+- `orquestacion/dagster_defs.py`: `landing_gcs_bigquery` (grupo
+  `cloud_landing`) + un asset **por modelo dbt**, en `cloud_staging` o
+  `cloud_consumo` según corresponda (`dbt_stg_co_transacciones`,
+  `dbt_fact_segmento_co`, etc. — ver `_DBT_MODELOS_CLOUD`), espejo de los
+  grupos `raw`/`staging`/`consumo` locales para que se vea de inmediato en
+  la UI de Dagster que son la misma capa, versión BigQuery. Cada uno corre
+  `dbt build --select <modelo>` por separado en vez de un solo `dbt build`
+  opaco, para que el lineage staging→gold se vea real. Deliberadamente
+  **fuera** del schedule diario y del `materialize()` del `__main__` —
+  tocan un proyecto GCP real (cuesta dinero, aunque marginal) y requieren
+  credenciales, así que se disparan a mano vía el job `pipeline_bigquery_job`.
   **Por qué no `dagster-dbt`** (daría esto nativo, vía `@dbt_assets`): su
   versión más reciente (0.29.15) ya fija `dagster==1.13.15` -- coincide con
   este proyecto -- pero requiere Python `<3.14`; este venv es 3.14.4.
