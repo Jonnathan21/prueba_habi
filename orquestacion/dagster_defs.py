@@ -137,20 +137,67 @@ def landing_gcs_bigquery() -> MaterializeResult:
     })
 
 
-@asset(
-    group_name="cloud",
-    deps=[landing_gcs_bigquery],
-    description="dbt build --target bigquery: staging + consumo, materializado en BigQuery real",
-)
-def dbt_build_bigquery() -> MaterializeResult:
-    secretos_gcp.asegurar_credenciales_gcp()
+def _dbt_build_select(seleccion: str) -> str:
+    """Corre `dbt build --select <seleccion>` contra BigQuery -- un modelo (o
+    fuente) a la vez, en vez de un solo `dbt build` opaco, para que cada
+    modelo dbt sea su propio asset con lineage real en la UI de Dagster.
+
+    No se usa dagster-dbt (que daría esto nativo, vía @dbt_assets): su
+    versión más reciente (0.29.15) ya sí fija dagster==1.13.15 (coincide con
+    este proyecto), pero requiere Python <3.14 -- este venv es 3.14.4.
+    Probado: `pip install dagster-dbt` falla al compilar `cffi`. Confirmado
+    con `dbt list --select <modelo>` (sin `+`) que el select exacto de un
+    modelo ya incluye los tests genéricos Y los singulares que lo referencian
+    vía ref() -- no hace falta seleccionar hacia abajo."""
     result = subprocess.run(
-        ["dbt", "build", "--profiles-dir", ".", "--target", "bigquery"],
+        ["dbt", "build", "--select", seleccion, "--profiles-dir", ".", "--target", "bigquery"],
         cwd=str(DBT_DIR), capture_output=True, text=True,
     )
     if result.returncode != 0:
-        raise RuntimeError(f"dbt build --target bigquery falló:\n{result.stdout}\n{result.stderr}")
-    return MaterializeResult(metadata={"log": MetadataValue.md(f"```\n{result.stdout[-3000:]}\n```")})
+        raise RuntimeError(f"dbt build --select {seleccion} falló:\n{result.stdout}\n{result.stderr}")
+    return result.stdout
+
+
+# (nombre del asset, selección dbt, deps, descripción) -- un asset por modelo
+# dbt para que Dagster dibuje el lineage real (staging -> gold) en vez de un
+# solo nodo `dbt_build_bigquery` opaco. Mismo orden que el DAG de dbt.
+_DBT_MODELOS_CLOUD = [
+    ("dbt_stg_co_transacciones", "stg_co_transacciones", ["landing_gcs_bigquery"],
+     "dbt: staging de CO transacciones (BigQuery)"),
+    ("dbt_stg_usa_transactions", "stg_usa_transactions", ["landing_gcs_bigquery"],
+     "dbt: staging de USA transactions (BigQuery)"),
+    ("dbt_stg_macro_housing_index", "stg_macro_housing_index", ["landing_gcs_bigquery"],
+     "dbt: staging del índice macro (BigQuery)"),
+    ("dbt_stg_ny_state_surplus", "stg_ny_state_surplus", ["landing_gcs_bigquery"],
+     "dbt: staging de NY state surplus (BigQuery)"),
+    ("dbt_fact_segmento_co", "fact_segmento_co", ["dbt_stg_co_transacciones"],
+     "dbt: margen y tasa de conversión por segmento CO (gold)"),
+    ("dbt_fct_co_macro_mensual", "fct_co_macro_mensual",
+     ["dbt_stg_co_transacciones", "dbt_stg_macro_housing_index"],
+     "dbt: margen mensual de CO vs. índice macro (gold)"),
+    ("dbt_fct_usa_transactions_resumen", "fct_usa_transactions_resumen", ["dbt_stg_usa_transactions"],
+     "dbt: resumen USA vs. valor de mercado tasado (gold)"),
+    ("dbt_fct_ny_state_surplus_resumen", "fct_ny_state_surplus_resumen", ["dbt_stg_ny_state_surplus"],
+     "dbt: resumen anual de subastas NY (gold)"),
+    ("dbt_fct_todas_las_fuentes", "fct_todas_las_fuentes",
+     ["dbt_stg_co_transacciones", "dbt_stg_usa_transactions", "dbt_stg_ny_state_surplus"],
+     "dbt: unión CO+USA+NY, demostrativa (gold)"),
+]
+
+
+def _crear_asset_dbt_bigquery(nombre: str, seleccion: str, deps: list[str], descripcion: str):
+    @asset(name=nombre, group_name="cloud", deps=deps, description=descripcion)
+    def _asset_dbt() -> MaterializeResult:
+        secretos_gcp.asegurar_credenciales_gcp()
+        log = _dbt_build_select(seleccion)
+        return MaterializeResult(metadata={"log": MetadataValue.md(f"```\n{log[-2000:]}\n```")})
+    return _asset_dbt
+
+
+dbt_assets_bigquery = [
+    _crear_asset_dbt_bigquery(nombre, seleccion, deps, descripcion)
+    for nombre, seleccion, deps, descripcion in _DBT_MODELOS_CLOUD
+]
 
 
 # ---------------------------------------------------------------------------
@@ -183,7 +230,7 @@ defs = Definitions(
         raw_co_transacciones, raw_usa_transactions, raw_macro_housing_index, raw_ny_state_surplus,
         staging_co_transacciones, staging_usa_transactions, staging_macro_housing_index, staging_ny_state_surplus,
         fact_segmento_co, contrato_validado,
-        landing_gcs_bigquery, dbt_build_bigquery,
+        landing_gcs_bigquery, *dbt_assets_bigquery,
     ],
     jobs=[pipeline_completo_job, pipeline_bigquery_job],
     schedules=[schedule_diario],
