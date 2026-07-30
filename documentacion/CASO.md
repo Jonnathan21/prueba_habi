@@ -103,6 +103,37 @@ limpias (900 duplicados exactos + 360 con precio nulo eliminados, 0 por rangos i
 La tabla de consumo `fact_segmento_co` queda en 16 filas (4 ciudades × 4 tipos), con
 margen implícito entre **+5.4%** (Bogotá / Apartaestudio) y **-4.9%** (Cali / Casa).
 
+## 5. Capa de consumo — por qué un modelo relacional plano y no otro paradigma
+
+La prueba no exige un modelo relacional: documento, clave-valor, columnar o grafo
+son válidos si se justifican contra el patrón de consumo. Para esta pregunta de
+negocio elegí una tabla plana y agregada (`fact_segmento_co`: 16 filas, una por
+`ciudad x tipo`, con las métricas ya calculadas como columnas) en vez de, por
+ejemplo, un esquema estrella con dimensiones separadas o un store de documentos.
+Por qué:
+
+- **Volumen y forma del resultado**: son 16 filas finales. No hay jerarquías ni
+  relaciones muchos-a-muchos que un grafo resolviera mejor, ni volumen que
+  justifique un store columnar aparte de BigQuery/DuckDB (que ya son columnares).
+- **No hay dimensiones que conformar**: un esquema estrella clásico
+  (`dim_ciudad`, `dim_tipo` separadas del hecho) tiene sentido cuando varias
+  tablas de hechos comparten esas dimensiones. Acá hay un solo hecho -- separar
+  las dimensiones sería normalizar sin beneficio real, solo por convención.
+- **Patrón de consumo esperado**: SQL directo o un dashboard de BI (Looker
+  Studio, ver `arquitectura/DISENO.md`). Ambos leen tablas planas de forma
+  nativa; un modelo documento (JSON anidado) obligaría a aplanar en cada
+  consulta, agregando trabajo sin agregar expresividad para este caso.
+- **Consistencia de stack**: es el mismo paradigma tabular que ya usan
+  dbt/BigQuery/DuckDB en el resto del pipeline. Introducir una tecnología
+  distinta (Firestore, Neo4j) para un solo artefacto de 16 filas sería
+  complejidad operativa sin una pregunta de negocio que la justifique.
+
+Si el caso creciera (más fact tables, dimensiones compartidas entre varios
+análisis), un esquema estrella con dimensiones separadas sí empezaría a pagar
+su complejidad -- no es que el paradigma relacional sea la respuesta universal,
+es que es la respuesta correcta para el tamaño y la forma de este problema
+específico.
+
 ## 6. API remota de NY — confirmada funcionando (probada en local, fuera del sandbox)
 
 La extracción contra `data.ny.gov` (NY State Surplus Real Estate Sales) se probó
