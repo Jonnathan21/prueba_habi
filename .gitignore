@@ -24,3 +24,6 @@ habi-review*.json
 
 # configuración local de herramientas -- no aporta a quien clona el repo
 .claude/
+
+# estado efímero de Dagster cuando corre sin DAGSTER_HOME
+.tmp_dagster_home*/

@@ -134,6 +134,30 @@ su complejidad -- no es que el paradigma relacional sea la respuesta universal,
 es que es la respuesta correcta para el tamaño y la forma de este problema
 específico.
 
+### 5.1 Por qué solo `stg_co_transacciones` (y parcialmente macro) llegan a consumo
+
+De las 4 fuentes en staging, solo una llega a un modelo gold/consumo propio
+(`fact_segmento_co`) y una segunda se incorpora vía join (`fct_co_macro_mensual`).
+Esto es intencional, no un olvido:
+
+- **`stg_co_transacciones`** tiene la columna `estado` (publicada/comprada/
+  remodelación/vendida) -- es la única fuente con el pipeline propio de Habi
+  que la pregunta de negocio elegida necesita responder.
+- **`stg_macro_housing_index`** se incorpora, pero no como tabla propia: se
+  une a CO por `país + mes` en `fct_co_macro_mensual`, que operacionaliza como
+  tabla la comparación margen-de-Habi vs. índice-de-mercado que ya sostiene el
+  hallazgo principal del análisis (`analisis/README.md`). Es la única unión
+  posible entre dos fuentes distintas porque comparten grano temporal y país.
+- **`stg_usa_transactions`** y **`stg_ny_state_surplus`** se quedan en
+  staging. Son subastas/ventas de un gobierno (NY, USA), un negocio distinto
+  al de Habi (compra-remodela-vende), sin `estado`/ciclo de pipeline propio,
+  y sin llave ni grano en común con CO (`ciudad` de Colombia no mapea a
+  `state` de EE. UU.). Forzar una unión inventaría un esquema genérico que le
+  quita el significado de negocio específico a cada fuente, sin responder
+  ninguna pregunta adicional real. Se incluyeron en ingesta/staging para
+  demostrar los formatos y la conexión remota real (ver sección 1), no
+  porque la pregunta de negocio elegida las necesite en consumo.
+
 ## 6. API remota de NY — confirmada funcionando (probada en local, fuera del sandbox)
 
 La extracción contra `data.ny.gov` (NY State Surplus Real Estate Sales) se probó
@@ -156,6 +180,9 @@ sufijo de hora ISO), además de normalización de montos (`minimum_bid`,
 - [x] Ingesta (raw) — incluida API remota real, confirmada funcionando
 - [x] Staging (las 4 fuentes: CO, USA, macro, NY)
 - [x] Consumo (fact_segmento_co) + contrato de datos validado automáticamente
+- [x] Segundo modelo de consumo (`fct_co_macro_mensual`): margen mensual de
+      CO vs. índice macro, ver sección 5.1 -- por qué este sí une dos fuentes
+      y USA/NY no
 - [x] Arquitectura cloud (GCP) — diseñada Y parcialmente implementada de verdad
       contra un proyecto GCP real (`habi-503701`): GCS + BigQuery (external
       tables) + dbt target bigquery + Dagster, ver

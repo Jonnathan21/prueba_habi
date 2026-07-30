@@ -1,0 +1,24 @@
+version: 2
+
+models:
+  - name: fct_co_macro_mensual
+    description: >
+      Evolución mensual del margen implícito de Habi CO comparada contra el
+      índice macro de precios de Colombia. Une stg_co_transacciones con
+      stg_macro_housing_index por mes -- la única combinación entre las 4
+      fuentes que comparte grano temporal y país.
+    columns:
+      - name: mes
+        tests:
+          - not_null
+          - unique
+      - name: margen_implicito_pct
+        tests:
+          - not_null:
+              config:
+                severity: warn
+      - name: price_index
+        tests:
+          - not_null:
+              config:
+                severity: warn
