@@ -101,16 +101,26 @@ La credencial de la service account **no está en texto plano en este repo**
    pip install google-cloud-bigquery google-cloud-storage dbt-bigquery cryptography
    ```
 3. Exporta la passphrase y levanta Dagster — el descifrado ocurre al vuelo,
-   en memoria, solo mientras corre el asset:
+   en memoria, solo mientras corre el asset. Puedes pegarla directo en el
+   comando, o guardarla en un archivo local `passphrase.txt` en la raíz del
+   repo para no volver a pegarla cada vez -- **ya está en `.gitignore`, nunca
+   se sube a GitHub pase lo que pase**, pero de todas formas no lo compartas
+   ni lo subas a ningún otro lado.
 
    **Linux / macOS / WSL:**
    ```bash
    export HABI_GCP_KEY_PASSPHRASE="<la passphrase que te compartieron>"
+   # o, si la guardaste en passphrase.txt:
+   export HABI_GCP_KEY_PASSPHRASE="$(cat passphrase.txt)"
+
    dagster dev -f orquestacion/dagster_defs.py
    ```
    **Windows (PowerShell):**
    ```powershell
    $env:HABI_GCP_KEY_PASSPHRASE = "<la passphrase que te compartieron>"
+   # o, si la guardaste en passphrase.txt:
+   $env:HABI_GCP_KEY_PASSPHRASE = (Get-Content passphrase.txt -Raw).Trim()
+
    dagster dev -f orquestacion/dagster_defs.py
    ```
 4. En la UI: **Jobs → `pipeline_bigquery_job` → Launch Run**. Sube
