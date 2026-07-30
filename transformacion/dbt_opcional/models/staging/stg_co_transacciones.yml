@@ -1,0 +1,37 @@
+version: 2
+
+models:
+  - name: stg_co_transacciones
+    description: Transacciones de Habi Colombia, limpias y tipadas.
+    columns:
+      - name: id
+        tests:
+          - not_null
+          - unique:
+              config:
+                severity: warn
+      - name: ciudad
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['BOGOTA', 'MEDELLIN', 'CALI', 'BARRANQUILLA']
+      - name: tipo
+        tests:
+          - accepted_values:
+              arguments:
+                values: ['Apartaestudio', 'Apartamento', 'Casa', 'Local']
+              config:
+                severity: warn
+      - name: precio_cop
+        tests: [not_null]
+      - name: fecha
+        tests:
+          - not_null:
+              config:
+                severity: warn
+      - name: estado
+        tests:
+          - accepted_values:
+              arguments:
+                values: ['publicada', 'comprada', 'remodelacion', 'vendida']

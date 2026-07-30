@@ -1,0 +1,19 @@
+version: 2
+
+models:
+  - name: stg_usa_transactions
+    description: Transacciones USA (API paginada), limpias y tipadas.
+    columns:
+      - name: transaction_id
+        tests: [not_null, unique]
+      - name: fair_market_value
+        tests: [not_null]
+      - name: transaction_date
+        tests: [not_null]
+      - name: transaction_type
+        tests:
+          - accepted_values:
+              arguments:
+                values: ['Lease', 'Purchase', 'Sale']
+              config:
+                severity: warn

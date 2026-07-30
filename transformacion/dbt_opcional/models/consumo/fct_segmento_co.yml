@@ -1,0 +1,23 @@
+version: 2
+
+models:
+  - name: fct_segmento_co
+    description: Margen implícito y tasa de conversión por ciudad x tipo de propiedad.
+    columns:
+      - name: ciudad
+        tests: [not_null]
+      - name: tipo
+        tests: [not_null]
+      - name: precio_promedio_compra_cop
+        tests:
+          - not_null:
+              config:
+                severity: warn
+      - name: precio_promedio_venta_cop
+        tests:
+          - not_null:
+              config:
+                severity: warn
+      - name: tasa_conversion_pct
+        tests:
+          - not_null

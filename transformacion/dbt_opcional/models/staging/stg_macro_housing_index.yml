@@ -1,0 +1,12 @@
+version: 2
+
+models:
+  - name: stg_macro_housing_index
+    description: Índice mensual de precios de vivienda por país.
+    columns:
+      - name: country
+        tests: [not_null]
+      - name: month
+        tests: [not_null]
+      - name: price_index
+        tests: [not_null]
