@@ -127,8 +127,16 @@ la corrección de año explícita, igual que en Python.
 **Lo que falta si quieres que dbt cubra el 100%** (NY sigue sin modelo dbt —
 tampoco está en `fact_segmento_co` en la versión Python, ver `CASO.md` punto 7):
 - `stg_ny_state_surplus.sql` (opcional, mismo patrón que los otros).
-- Tests adicionales: `relationships`, rangos con `dbt_utils.accepted_range` si
-  instalas el paquete `dbt_utils` (`packages.yml`).
+- ~~Tests adicionales~~ -- hecho: 17 tests nuevos (`models/schema.yml` +
+  `tests/*.sql`), todos en `severity: warn` para no bloquear el build, cubriendo
+  calidad de datos (rangos, `accepted_values` en `tipo`/`transaction_type`,
+  grain de `stg_macro_housing_index`) y reglas de negocio (fórmula del margen
+  recalculada de forma independiente, `tasa_conversion_pct` entre 0-100,
+  cardinalidad de `fact_segmento_co`). Se optó por tests genéricos + singulares
+  en vez de instalar `dbt_utils` (`accepted_range`, etc.) -- con 4 modelos y un
+  puñado de reglas puntuales, una dependencia nueva no se justificaba; SQL
+  plano en `tests/` es igual de expresivo y más fácil de explicar en la
+  sustentación. Probado en verde contra duckdb Y BigQuery (36/36 en ambos).
 - Documentación generada: `dbt docs generate && dbt docs serve` — da un sitio
   navegable con el lineage y las descripciones de cada columna, muy vistoso
   para la sustentación.

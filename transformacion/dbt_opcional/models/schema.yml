@@ -5,18 +5,36 @@ models:
     description: Transacciones de Habi Colombia, limpias y tipadas.
     columns:
       - name: id
-        tests: [not_null]
+        tests:
+          - not_null
+          - unique:
+              config:
+                severity: warn
       - name: ciudad
         tests:
           - not_null
           - accepted_values:
-              values: ['BOGOTA', 'MEDELLIN', 'CALI', 'BARRANQUILLA']
+              arguments:
+                values: ['BOGOTA', 'MEDELLIN', 'CALI', 'BARRANQUILLA']
+      - name: tipo
+        tests:
+          - accepted_values:
+              arguments:
+                values: ['Apartaestudio', 'Apartamento', 'Casa', 'Local']
+              config:
+                severity: warn
       - name: precio_cop
         tests: [not_null]
+      - name: fecha
+        tests:
+          - not_null:
+              config:
+                severity: warn
       - name: estado
         tests:
           - accepted_values:
-              values: ['publicada', 'comprada', 'remodelacion', 'vendida']
+              arguments:
+                values: ['publicada', 'comprada', 'remodelacion', 'vendida']
 
   - name: stg_usa_transactions
     description: Transacciones USA (API paginada), limpias y tipadas.
@@ -27,6 +45,13 @@ models:
         tests: [not_null]
       - name: transaction_date
         tests: [not_null]
+      - name: transaction_type
+        tests:
+          - accepted_values:
+              arguments:
+                values: ['Lease', 'Purchase', 'Sale']
+              config:
+                severity: warn
 
   - name: stg_macro_housing_index
     description: Índice mensual de precios de vivienda por país.
@@ -45,6 +70,16 @@ models:
         tests: [not_null]
       - name: tipo
         tests: [not_null]
+      - name: precio_promedio_compra_cop
+        tests:
+          - not_null:
+              config:
+                severity: warn
+      - name: precio_promedio_venta_cop
+        tests:
+          - not_null:
+              config:
+                severity: warn
       - name: tasa_conversion_pct
         tests:
           - not_null
