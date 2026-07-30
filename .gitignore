@@ -21,6 +21,8 @@ gcp-keys/
 *-pipeline-local.json
 habi-review*.json
 .secrets/
+passphrase*
+*passphrase*
 
 # configuración local de herramientas -- no aporta a quien clona el repo
 .claude/
