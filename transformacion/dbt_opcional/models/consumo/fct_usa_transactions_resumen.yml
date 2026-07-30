@@ -1,0 +1,19 @@
+version: 2
+
+models:
+  - name: fct_usa_transactions_resumen
+    description: >
+      Resumen de transacciones USA por state x property_type x
+      transaction_type, con el precio de venta comparado contra el valor de
+      mercado tasado (fair_market_value). No alimenta la pregunta de negocio
+      de Habi CO -- ver documentacion/CASO.md sección 5.1.
+    columns:
+      - name: state
+        tests: [not_null]
+      - name: property_type
+        tests: [not_null]
+      - name: transaction_type
+        tests: [not_null]
+      - name: n_transacciones
+        tests:
+          - not_null

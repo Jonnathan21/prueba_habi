@@ -168,7 +168,9 @@ Justificación completa de cada decisión en [`documentacion/CASO.md`](documenta
 - [x] Ingesta (raw) — 3 fuentes locales + API remota real, con tests
 - [x] Transformación (staging → consumo), 17 tests pasando
 - [x] Contrato de datos — validado automáticamente en cada corrida
-- [x] dbt — réplica en SQL de la misma lógica, 19/19 en DuckDB y en BigQuery real
+- [x] dbt — 4 fuentes en staging + 5 modelos gold (uno por fuente, más un
+      cruce CO×macro y una unión de las 3 transaccionales), 61 tests en
+      DuckDB y en BigQuery real (ver `documentacion/CASO.md` sección 5.1)
 - [x] Arquitectura cloud (GCP) — diseño en `arquitectura/DISENO.md`, con el
       tramo GCS → BigQuery → dbt → Dagster implementado y corrido contra un
       proyecto GCP real (detalle en `documentacion/CONTINUAR_EN_LOCAL.md`)

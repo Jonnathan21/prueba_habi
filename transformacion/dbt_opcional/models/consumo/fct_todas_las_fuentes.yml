@@ -1,0 +1,32 @@
+version: 2
+
+models:
+  - name: fct_todas_las_fuentes
+    description: >
+      Unión (UNION ALL) de CO + USA + NY en columnas genéricas -- demuestra
+      que es posible, pero ver documentacion/CASO.md sección 5.1 para los
+      límites reales (monedas distintas sin convertir, categorías que no
+      son el mismo eje de negocio). No usar para análisis de margen.
+    columns:
+      - name: fuente
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['habi_co', 'usa_surplus', 'ny_surplus']
+      - name: moneda
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['COP', 'USD']
+      - name: fecha
+        tests:
+          - not_null:
+              config:
+                severity: warn
+      - name: valor_principal
+        tests:
+          - not_null:
+              config:
+                severity: warn

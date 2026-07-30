@@ -134,29 +134,52 @@ su complejidad -- no es que el paradigma relacional sea la respuesta universal,
 es que es la respuesta correcta para el tamaño y la forma de este problema
 específico.
 
-### 5.1 Por qué solo `stg_co_transacciones` (y parcialmente macro) llegan a consumo
+### 5.1 Por qué solo `stg_co_transacciones` responde la pregunta de negocio elegida
 
-De las 4 fuentes en staging, solo una llega a un modelo gold/consumo propio
-(`fact_segmento_co`) y una segunda se incorpora vía join (`fct_co_macro_mensual`).
-Esto es intencional, no un olvido:
+De las 4 fuentes en staging, todas terminan con un modelo gold/consumo (ver
+tabla abajo), pero solo una responde la pregunta de negocio elegida
+(margen del pipeline propio de Habi). Las demás existen para no dejar
+ninguna fuente "coja" en la capa de consumo, no porque la pregunta las
+necesite:
+
+| Modelo gold | Fuente(s) | Responde la pregunta de Habi? |
+|---|---|---|
+| `fact_segmento_co` | CO | Sí -- es la pregunta central |
+| `fct_co_macro_mensual` | CO + macro (join por país+mes) | Sí -- profundiza el hallazgo (margen vs. mercado, mes a mes) |
+| `fct_usa_transactions_resumen` | USA | No -- otro negocio (subastas de gobierno) |
+| `fct_ny_state_surplus_resumen` | NY | No -- ídem |
+| `fct_todas_las_fuentes` | CO + USA + NY (unión) | No -- ver abajo |
 
 - **`stg_co_transacciones`** tiene la columna `estado` (publicada/comprada/
-  remodelación/vendida) -- es la única fuente con el pipeline propio de Habi
-  que la pregunta de negocio elegida necesita responder.
-- **`stg_macro_housing_index`** se incorpora, pero no como tabla propia: se
-  une a CO por `país + mes` en `fct_co_macro_mensual`, que operacionaliza como
-  tabla la comparación margen-de-Habi vs. índice-de-mercado que ya sostiene el
+  remodelación/vendida) -- es la única fuente con el pipeline propio de Habi.
+- **`stg_macro_housing_index`** no tiene modelo gold propio: se une a CO por
+  `país + mes` en `fct_co_macro_mensual`, que operacionaliza como tabla la
+  comparación margen-de-Habi vs. índice-de-mercado que ya sostiene el
   hallazgo principal del análisis (`analisis/README.md`). Es la única unión
-  posible entre dos fuentes distintas porque comparten grano temporal y país.
-- **`stg_usa_transactions`** y **`stg_ny_state_surplus`** se quedan en
-  staging. Son subastas/ventas de un gobierno (NY, USA), un negocio distinto
-  al de Habi (compra-remodela-vende), sin `estado`/ciclo de pipeline propio,
-  y sin llave ni grano en común con CO (`ciudad` de Colombia no mapea a
-  `state` de EE. UU.). Forzar una unión inventaría un esquema genérico que le
-  quita el significado de negocio específico a cada fuente, sin responder
-  ninguna pregunta adicional real. Se incluyeron en ingesta/staging para
-  demostrar los formatos y la conexión remota real (ver sección 1), no
-  porque la pregunta de negocio elegida las necesite en consumo.
+  entre dos fuentes distintas que tiene sentido porque comparten grano
+  temporal y país -- no se extendió a USA/NY por la razón siguiente.
+- **`stg_usa_transactions`** y **`stg_ny_state_surplus`** sí tienen su
+  propio gold (`fct_usa_transactions_resumen`: precio vs. valor de mercado
+  tasado, por state x tipo x transacción; `fct_ny_state_surplus_resumen`:
+  premium de puja final vs. mínima, por año), pero son subastas/ventas de un
+  gobierno, un negocio distinto al de Habi, sin `estado`/ciclo de pipeline
+  propio, y sin llave ni grano en común con CO (`ciudad` de Colombia no
+  mapea a `state` de EE. UU.).
+- **`fct_todas_las_fuentes`** demuestra que SÍ se pueden unir las 3 fuentes
+  transaccionales (CO+USA+NY) en una tabla larga (`UNION ALL` con columnas
+  genéricas: fuente/país/moneda/fecha/categoría/valor). Pero es
+  deliberadamente una demostración técnica, no un reemplazo de
+  `fact_segmento_co`: mezcla COP y USD sin convertir (columna `moneda`
+  explícita para que sea imposible sumarlos por error), y `categoria` junta
+  el `estado` del pipeline de Habi con clasificaciones de subastas de
+  gobierno que no son el mismo eje de negocio. Útil para explorar volumen
+  global en una sola query; no para ningún análisis de margen.
+- `stg_ny_state_surplus.sql` (dbt) no existía hasta ahora -- solo estaba en
+  Python. Se agregó con el mismo patrón dual bigquery/duckdb del resto, y
+  tolerante a que no haya datos locales (`--skip-remote`): `extraer.py` deja
+  el archivo vacío en vez de ausente, y `read_ndjson_objects` sobre un
+  archivo vacío da 0 filas sin romper el build -- probado explícitamente
+  vaciando y restaurando el archivo real.
 
 ## 6. API remota de NY — confirmada funcionando (probada en local, fuera del sandbox)
 
@@ -190,11 +213,14 @@ sufijo de hora ISO), además de normalización de montos (`minimum_bid`,
 - [x] Análisis de negocio final
 - [x] Dagster (orquestación probada con `materialize()`, incluye job separado
       `pipeline_bigquery_job` contra BigQuery real)
-- [x] dbt (modelos de CO, USA y macro probados con `dbt build`, 19/19 verde en
-      duckdb Y en BigQuery, mismos resultados)
-- [ ] Opcional: modelo dbt de NY (no está en dbt; tampoco está en `fact_segmento_co`
-      en la versión Python — ver nota abajo)
-- [ ] Opcional: incorporar NY a `fact_segmento_co` o crear un fact adicional de contexto
+- [x] dbt: las 4 fuentes en staging (CO, USA, macro, NY) + 5 modelos gold
+      (`fact_segmento_co`, `fct_co_macro_mensual`, `fct_usa_transactions_resumen`,
+      `fct_ny_state_surplus_resumen`, `fct_todas_las_fuentes`), 61 tests
+      (19 en error + 42 en warn), probado en verde en duckdb Y en BigQuery,
+      incluida degradación correcta con `--skip-remote` (NY vacío)
+- [x] Modelo dbt de NY + incorporación a consumo (`fct_ny_state_surplus_resumen`,
+      `fct_todas_las_fuentes`) -- ver sección 5.1 por qué no se integra a
+      `fact_segmento_co` directamente
 - [ ] Opcional: el resto del diseño de `arquitectura/DISENO.md` (Cloud Run Jobs,
       Cloud Build CI/CD, Secret Manager, Looker Studio, Cloud Monitoring) sigue
       siendo diseño, no implementación — solo se implementó el tramo

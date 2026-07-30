@@ -1,0 +1,26 @@
+version: 2
+
+models:
+  - name: stg_ny_state_surplus
+    description: >
+      NY State Surplus Real Estate Sales, limpio y tipado. Puede tener 0
+      filas en target=dev si no se corrió `ingesta/extraer.py` sin
+      --skip-remote -- no es un error, ver el modelo.
+    columns:
+      - name: property
+        tests:
+          - not_null:
+              config:
+                severity: warn
+      - name: auction_date
+        tests:
+          - not_null:
+              config:
+                severity: warn
+      - name: status
+        tests:
+          - accepted_values:
+              arguments:
+                values: ['Sold']
+              config:
+                severity: warn

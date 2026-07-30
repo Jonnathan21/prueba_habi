@@ -225,6 +225,14 @@ def main() -> None:
     # las demás fuentes no ahorra tiempo real (el cuello de botella es la
     # latencia/red del servidor de NY, no nuestro CPU) y sí aumenta el
     # riesgo de 429 (Too Many Requests). Ver documentacion/CASO.md.
+    # Se asegura que el archivo exista (vacío si hace falta) ANTES de intentar
+    # la API real -- así stg_ny_state_surplus.sql (dbt) y staging_ny() (Python)
+    # nunca fallan por archivo ausente, corra o no la fuente remota. touch()
+    # no pisa contenido real si ya existe de una corrida anterior.
+    ny_dir = RAW_DIR / "ny_state_surplus"
+    ny_dir.mkdir(parents=True, exist_ok=True)
+    (ny_dir / "ny_state_surplus.jsonl").touch(exist_ok=True)
+
     if not args.skip_remote:
         try:
             desde_api_remota()
@@ -233,7 +241,8 @@ def main() -> None:
                   f"Corriendo con --skip-remote o revisar documentacion/CASO.md "
                   f"para el plan de contingencia (fuentes incluidas + cómo se automatizaría).")
     else:
-        print("[api]   omitida (--skip-remote)")
+        print("[api]   omitida (--skip-remote) -- data/raw/ny_state_surplus/ queda vacío "
+              "para que dbt/staging_ny() no rompan por archivo ausente")
 
     print("\nIngesta completa. Ver data/raw/_manifest.jsonl para el detalle de la corrida.")
 

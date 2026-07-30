@@ -1,0 +1,19 @@
+version: 2
+
+models:
+  - name: fct_ny_state_surplus_resumen
+    description: >
+      Resumen anual de subastas NY State Surplus: volumen y premium de la
+      puja final vs. la mínima. Puede tener 0 filas en target=dev si se
+      corrió con --skip-remote -- no es un error.
+    columns:
+      - name: anio
+        tests:
+          - unique:
+              config:
+                severity: warn
+      - name: n_subastas
+        tests:
+          - not_null:
+              config:
+                severity: warn
